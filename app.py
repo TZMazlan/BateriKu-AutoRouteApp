@@ -105,7 +105,31 @@ def fetch_distance_matrix(origins, destinations, api_key):
     return matrix
 
 def run_planner(df_settings, df_vehicles, df_drivers, df_routes, use_dm=False, api_key=None):
-    depart = import pandas as pd from datetime import datetime  # Handle departure time robustly depart_val = df_settings.loc[0, "Value"]  try:     # If Excel stored as time (float), convert from Excel date format     if isinstance(depart_val, (int, float)):         depart_time = pd.to_datetime(depart_val, unit="d", origin="1899-12-30").strftime("%H:%M")     else:         # If text or timestamp         depart_time = str(depart_val).strip()         # Handle pandas Timestamp         if "Timestamp" in str(type(depart_val)):             depart_time = depart_val.strftime("%H:%M")     # Finally parse safely     depart = datetime.strptime(depart_time, "%H:%M")  except Exception as e:     st.warning(f"⚠️ Could not read departure time from Settings. Defaulting to 10:00. Error: {e}")     depart = datetime.strptime("10:00", "%H:%M")
+    import pandas as pd
+from datetime import datetime
+
+try:
+    # Handle departure time robustly
+    depart_val = df_settings.loc[0, "Value"]
+
+    # If Excel stored as time (float), convert from Excel date format
+    if isinstance(depart_val, (int, float)):
+        depart_time = pd.to_datetime(depart_val, unit="d", origin="1899-12-30").strftime("%H:%M")
+    else:
+        # If text or timestamp
+        depart_time = str(depart_val).strip()
+
+        # Handle pandas Timestamp
+        if "Timestamp" in str(type(depart_val)):
+            depart_time = depart_val.strftime("%H:%M")
+
+    # Finally parse safely
+    depart = datetime.strptime(depart_time, "%H:%M")
+
+except Exception as e:
+    st.warning(f"⚠️ Could not read departure time from Settings. Defaulting to 10:00. Error: {e}")
+    depart = datetime.strptime("10:00", "%H:%M")
+"]  try:     # If Excel stored as time (float), convert from Excel date format     if isinstance(depart_val, (int, float)):         depart_time = pd.to_datetime(depart_val, unit="d", origin="1899-12-30").strftime("%H:%M")     else:         # If text or timestamp         depart_time = str(depart_val).strip()         # Handle pandas Timestamp         if "Timestamp" in str(type(depart_val)):             depart_time = depart_val.strftime("%H:%M")     # Finally parse safely     depart = datetime.strptime(depart_time, "%H:%M")  except Exception as e:     st.warning(f"⚠️ Could not read departure time from Settings. Defaulting to 10:00. Error: {e}")     depart = datetime.strptime("10:00", "%H:%M")
     unload_mins = int(df_settings.loc[1,"Value"])
     lunch_after = int(df_settings.loc[2,"Value"])
     lunch_mins = int(df_settings.loc[3,"Value"])
