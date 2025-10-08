@@ -146,7 +146,16 @@ except Exception as e:
         destinations = [r["Location"] for r in routes]
         dm = fetch_distance_matrix(origins, destinations, api_key)
         if dm:
-            for i, r in enumerate(routes):
+            # Before (causing error)
+for key in df_settings['Key']:
+import streamlit as st
+
+# After (fixed)
+import streamlit as st
+
+for key in df_settings['Key']:
+    st.write(f"Setting: {key}")
+
                 # ---------------------------
 # Imports
 # ---------------------------
