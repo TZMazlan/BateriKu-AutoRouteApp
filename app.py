@@ -231,7 +231,30 @@ except Exception as e:
     df_plan = pd.DataFrame(plan_rows)
     df_assign = pd.DataFrame(assignments)
     df_veh = pd.DataFrame([{"Vehicle":v["id"],"Type":v["type"],"PalletsAssigned":v["pallets"],"Capacity":v["cap"]} for v in vehicles])
+    import pandas as pd
+
+def load_and_prepare_data():
+    """
+    Load and prepare assignment, plan, and vehicle dataframes.
+    Returns:
+        df_assign (pd.DataFrame)
+        df_plan (pd.DataFrame)
+        df_veh (pd.DataFrame)
+    """
+    # Example: load or process your dataframes here
+    df_assign = pd.read_excel("assignments.xlsx")  # replace with your actual source
+    df_plan = pd.read_excel("plans.xlsx")
+    df_veh = pd.read_excel("vehicles.xlsx")
+
+    # Any processing you need
+    # e.g., df_assign['Date'] = pd.to_datetime(df_assign['Date'])
+
     return df_assign, df_plan, df_veh
+
+
+# Call the function from your main code
+df_assign, df_plan, df_veh = load_and_prepare_data()
+
 
 if run_btn:
     df_assign, df_plan, df_veh = run_planner(df_settings, df_vehicles, df_drivers, df_routes, use_distance_matrix and bool(google_key), google_key)
