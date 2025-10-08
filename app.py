@@ -279,10 +279,39 @@ if use_dm and api_key:
 else:
     st.info("DM is disabled or API Key is missing.")
 
-        elif restr == "VanPreferred":
-            for v in vehicles:
-                if v["type"].lower().startswith("van") and v["pallets"] + r["Pallets"] <= v["cap"]:
-                    veh = v; break
+        # Example restriction-handling block
+# Assume `restr` is a string like "Car", "VanPreferred", etc.
+
+if restr == "Car":
+    # Handle Car restriction logic
+    st.write("Restriction: Car selected")
+    # Add your processing logic here
+
+elif restr == "VanPreferred":
+    # Handle VanPreferred logic
+    st.write("Restriction: VanPreferred selected")
+    # Add your processing logic here
+
+elif restr == "VanOnly":
+    # Handle VanOnly logic
+    st.write("Restriction: VanOnly selected")
+    # Add your processing logic here
+
+elif restr == "TruckPreferred":
+    # Handle TruckPreferred logic
+    st.write("Restriction: TruckPreferred selected")
+    # Add your processing logic here
+
+elif restr == "TruckOnly":
+    # Handle TruckOnly logic
+    st.write("Restriction: TruckOnly selected")
+    # Add your processing logic here
+
+else:
+    # Default case if no known restriction matches
+    st.warning(f"Unknown restriction: {restr}")
+    # Add default handling logic here
+
             if veh is None:
                 for v in vehicles:
                     if v["type"].lower().startswith("lorry") and v["pallets"] + r["Pallets"] <= v["cap"]:
