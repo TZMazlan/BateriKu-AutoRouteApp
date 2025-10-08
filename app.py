@@ -147,17 +147,73 @@ except Exception as e:
         dm = fetch_distance_matrix(origins, destinations, api_key)
         if dm:
             for i, r in enumerate(routes):
-                secs = dm[0][i]
-                if secs is not None:
-                    travel_time_map[r["Location"]] = int(secs / 60)
-    assignments = []
-    for r in routes:
-        veh = None
-        restr = r.get("Vehicle Restriction","Any")
-        if restr == "VanOnly":
-            for v in vehicles:
-                if v["type"].lower().startswith("van") and v["pallets"] + r["Pallets"] <= v["cap"]:
-                    veh = v; break
+                # ---------------------------
+# Imports
+# ---------------------------
+import streamlit as st
+import pandas as pd
+from datetime import datetime
+
+# ---------------------------
+# Load Settings
+# ---------------------------
+@st.cache_data
+def load_settings(file_path="settings.xlsx"):
+    """Load settings from Excel."""
+    try:
+        df_settings = pd.read_excel(file_path)
+        return df_settings
+    except Exception as e:
+        st.warning(f"[WARNING] Could not load settings file. Default settings will be used. Error: {e}")
+        return pd.DataFrame(columns=["Key", "Value"])
+
+df_settings = load_settings()
+
+# ---------------------------
+# Initialize key variables
+# ---------------------------
+# Departure time
+try:
+    depart_val = df_settings.loc[df_settings["Key"] == "depart_time", "Value"].iloc[0]
+
+    if isinstance(depart_val, (int, float)):
+        depart_time = pd.to_datetime(depart_val, unit="d", origin="1899-12-30").strftime("%H:%M")
+    else:
+        depart_time = str(depart_val).strip()
+        if "Timestamp" in str(type(depart_val)):
+            depart_time = depart_val.strftime("%H:%M")
+
+    depart = datetime.strptime(depart_time, "%H:%M")
+except Exception as e:
+    st.warning(f"[WARNING] Could not read departure time from Settings. Defaulting to 10:00. Error: {e}")
+    depart = datetime.strptime("10:00", "%H:%M")
+
+# Use Direct Messaging (DM) flag
+try:
+    use_dm_val = df_settings.loc[df_settings["Key"] == "use_dm", "Value"].iloc[0]
+    use_dm = bool(use_dm_val)
+except:
+    use_dm = False
+
+# API Key
+try:
+    api_key_val = df_settings.loc[df_settings["Key"] == "api_key", "Value"].iloc[0]
+    api_key = str(api_key_val).strip()
+except:
+    api_key = ""
+
+# ---------------------------
+# Example usage
+# ---------------------------
+st.write(f"Departure time: {depart.strftime('%H:%M')}")
+st.write(f"Use DM: {use_dm}")
+st.write(f"API Key: {'Set' if api_key else 'Not Set'}")
+
+if use_dm and api_key:
+    st.success("DM is enabled and API Key is set!")
+else:
+    st.info("DM is disabled or API Key is missing.")
+
         elif restr == "VanPreferred":
             for v in vehicles:
                 if v["type"].lower().startswith("van") and v["pallets"] + r["Pallets"] <= v["cap"]:
