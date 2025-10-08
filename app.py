@@ -1,0 +1,233 @@
+# app.py
+import streamlit as st
+import pandas as pd
+import io
+from datetime import datetime, timedelta
+import requests
+
+st.set_page_config(page_title="BateriKu Auto Route Planner", layout="wide")
+st.title("BateriKu — Auto Route Planner (Prototype)")
+
+def default_settings():
+    return pd.DataFrame({
+        "Setting": ["Depart Time (HH:MM)", "Unload Time (minutes)", "Lunch After Stops", "Lunch Duration (minutes)",
+                    "Units per Pallet (min)","Units per Pallet (max)","Lorry Pallet Capacity","Van Pallet Capacity"],
+        "Value": ["10:00", 60, 2, 60, 100, 120, 5, 2]
+    })
+
+def default_vehicles():
+    return pd.DataFrame([{"Vehicle ID":"Lorry-1","Type":"Lorry"},
+                         {"Vehicle ID":"Lorry-2","Type":"Lorry"},
+                         {"Vehicle ID":"Van-1","Type":"Van"},
+                         {"Vehicle ID":"Van-2","Type":"Van"}])
+
+def default_drivers():
+    return pd.DataFrame([{"Driver ID":"D1","Name":"Driver 1","Status":"Active"},
+                         {"Driver ID":"D2","Name":"Driver 2","Status":"Active"},
+                         {"Driver ID":"D3","Name":"Driver 3","Status":"Active"},
+                         {"Driver ID":"D4","Name":"Driver 4","Status":"Active"},
+                         {"Driver ID":"D5","Name":"Driver 5","Status":"Active"},
+                         {"Driver ID":"D6","Name":"Driver 6","Status":"Active"},
+                         {"Driver ID":"D7","Name":"Backup","Status":"Backup"}])
+
+def default_routes():
+    return pd.DataFrame([
+        {"Stop ID":"R1","Location":"Sendayan (N9)","Pallets":1,"Est Units":200,"Vehicle Restriction":"Any","Order":1},
+        {"Stop ID":"R2","Location":"Saujana Putra","Pallets":1,"Est Units":200,"Vehicle Restriction":"Any","Order":2},
+        {"Stop ID":"R3","Location":"Kelana Jaya","Pallets":1,"Est Units":200,"Vehicle Restriction":"Any","Order":3},
+        {"Stop ID":"R4","Location":"Damansara Damai","Pallets":1,"Est Units":200,"Vehicle Restriction":"Any","Order":4},
+        {"Stop ID":"R5","Location":"Saujana Utama","Pallets":1,"Est Units":200,"Vehicle Restriction":"Any","Order":5},
+        {"Stop ID":"R6","Location":"Meru","Pallets":1,"Est Units":150,"Vehicle Restriction":"VanPreferred","Order":6},
+        {"Stop ID":"R7","Location":"Penchala (Topup NX110 & Q85)","Pallets":0,"Est Units":2,"Vehicle Restriction":"VanOnly","Order":7},
+        {"Stop ID":"R9","Location":"Gombak (RediFleet)","Pallets":0.5,"Est Units":66,"Vehicle Restriction":"VanOnly","Order":9},
+    ])
+
+st.sidebar.header("Data Input")
+use_defaults = st.sidebar.checkbox("Use default demo data", value=True)
+
+if use_defaults:
+    df_settings = default_settings()
+    df_vehicles = default_vehicles()
+    df_drivers = default_drivers()
+    df_routes = default_routes()
+else:
+    uploaded = st.sidebar.file_uploader("Upload Excel", type=["xlsx"])
+    if uploaded:
+        x = pd.ExcelFile(uploaded)
+        try:
+            df_settings = pd.read_excel(x, "Settings")
+            df_vehicles = pd.read_excel(x, "Vehicles")
+            df_drivers = pd.read_excel(x, "Drivers")
+            df_routes = pd.read_excel(x, "Routes")
+        except Exception as e:
+            st.error("Uploaded file missing required sheets or invalid format. Using defaults. Error: "+str(e))
+            df_settings = default_settings()
+            df_vehicles = default_vehicles()
+            df_drivers = default_drivers()
+            df_routes = default_routes()
+
+st.subheader("Settings")
+st.dataframe(df_settings)
+
+st.subheader("Vehicles")
+st.dataframe(df_vehicles)
+
+st.subheader("Drivers")
+st.dataframe(df_drivers)
+
+st.subheader("Routes")
+st.dataframe(df_routes)
+
+st.sidebar.header("Optional: Google Distance Matrix")
+google_key = st.sidebar.text_input("Google Maps API Key (optional)", type="password")
+
+st.sidebar.header("Planner")
+use_distance_matrix = st.sidebar.checkbox("Use Google Distance Matrix for travel times (experimental)", value=False)
+run_btn = st.sidebar.button("Run Auto Planner")
+
+def fetch_distance_matrix(origins, destinations, api_key):
+    url = "https://maps.googleapis.com/maps/api/distancematrix/json"
+    params = {"origins": "|".join(origins), "destinations": "|".join(destinations), "key": api_key, "departure_time": "now", "traffic_model": "best_guess"}
+    resp = requests.get(url, params=params, timeout=30)
+    data = resp.json()
+    if data.get("status") != "OK":
+        st.error("Distance Matrix API error: " + str(data.get("error_message", data.get("status"))))
+        return None
+    matrix = []
+    for row in data["rows"]:
+        durations = []
+        for element in row["elements"]:
+            if element.get("status") == "OK":
+                durations.append(element["duration"]["value"])
+            else:
+                durations.append(None)
+        matrix.append(durations)
+    return matrix
+
+def run_planner(df_settings, df_vehicles, df_drivers, df_routes, use_dm=False, api_key=None):
+    depart = datetime.strptime(df_settings.loc[0,"Value"], "%H:%M")
+    unload_mins = int(df_settings.loc[1,"Value"])
+    lunch_after = int(df_settings.loc[2,"Value"])
+    lunch_mins = int(df_settings.loc[3,"Value"])
+    lorry_cap = int(df_settings.loc[6,"Value"])
+    van_cap = int(df_settings.loc[7,"Value"])
+    vehicles = []
+    for _,row in df_vehicles.iterrows():
+        vehicles.append({"id":row["Vehicle ID"], "type":row["Type"], "cap":lorry_cap if "lorry" in row["Type"].lower() else van_cap, "pallets":0, "stops":[]})
+    pr_order = {"VanOnly":0,"VanPreferred":1,"Any":2}
+    routes = df_routes.to_dict("records")
+    routes = sorted(routes, key=lambda x:(pr_order.get(x.get("Vehicle Restriction","Any"),2), -x.get("Pallets",0), x.get("Order",999)))
+    travel_time_map = {}
+    if use_dm and api_key:
+        origins = ["Subang, Malaysia"]
+        destinations = [r["Location"] for r in routes]
+        dm = fetch_distance_matrix(origins, destinations, api_key)
+        if dm:
+            for i, r in enumerate(routes):
+                secs = dm[0][i]
+                if secs is not None:
+                    travel_time_map[r["Location"]] = int(secs / 60)
+    assignments = []
+    for r in routes:
+        veh = None
+        restr = r.get("Vehicle Restriction","Any")
+        if restr == "VanOnly":
+            for v in vehicles:
+                if v["type"].lower().startswith("van") and v["pallets"] + r["Pallets"] <= v["cap"]:
+                    veh = v; break
+        elif restr == "VanPreferred":
+            for v in vehicles:
+                if v["type"].lower().startswith("van") and v["pallets"] + r["Pallets"] <= v["cap"]:
+                    veh = v; break
+            if veh is None:
+                for v in vehicles:
+                    if v["type"].lower().startswith("lorry") and v["pallets"] + r["Pallets"] <= v["cap"]:
+                        veh = v; break
+        else:
+            for v in vehicles:
+                if v["type"].lower().startswith("lorry") and v["pallets"] + r["Pallets"] <= v["cap"]:
+                    veh = v; break
+            if veh is None:
+                for v in vehicles:
+                    if v["pallets"] + r["Pallets"] <= v["cap"]:
+                        veh = v; break
+        if veh is None:
+            veh = max(vehicles, key=lambda x:(x["cap"] - x["pallets"]))
+            note = "Forced overcapacity"
+        else:
+            note = ""
+        veh["stops"].append(r)
+        veh["pallets"] += r["Pallets"]
+        assignments.append({"Stop ID":r["Stop ID"], "Location":r["Location"], "Pallets":r["Pallets"], "EstUnits":r["Est Units"], "Vehicle":veh["id"], "VehType":veh["type"], "Note":note})
+    active_drivers = df_drivers[df_drivers["Status"]=="Active"]["Driver ID"].tolist()
+    driver_pairs = [active_drivers[i:i+2] for i in range(0,len(active_drivers),2) if i+1 < len(active_drivers)]
+    veh_map = {}
+    for i,v in enumerate(vehicles):
+        veh_map[v["id"]] = {"vehicle":v, "driver_pair":",".join(driver_pairs[i]) if i < len(driver_pairs) else "UNASSIGNED"}
+    plan_rows = []
+    for v in vehicles:
+        cur_time = depart
+        for idx, s in enumerate(v["stops"]):
+            if use_dm and s["Location"] in travel_time_map:
+                travel_first = travel_time_map[s["Location"]]
+                travel_between = max(20, int(travel_first/2))
+            else:
+                if v["type"].lower().startswith("lorry"):
+                    travel_first = 70 if "Sendayan" in s["Location"] else 30 if "Dengkil" in s["Location"] else 30
+                    travel_between = 45
+                else:
+                    travel_first = 40 if "Gombak" in s["Location"] else 35 if "Meru" in s["Location"] else 20
+                    travel_between = 30
+            return_min = 60 if v["type"].lower().startswith("lorry") else 30
+            if idx==0:
+                arrival = cur_time + timedelta(minutes=travel_first)
+            else:
+                arrival = cur_time + timedelta(minutes=travel_between)
+            unload_end = arrival + timedelta(minutes=unload_mins)
+            lunch_start = ""
+            lunch_end = ""
+            if idx+1 == lunch_after:
+                lunch_start = unload_end.strftime("%H:%M")
+                unload_end = unload_end + timedelta(minutes=lunch_mins)
+                lunch_end = (unload_end).strftime("%H:%M")
+            return_est = unload_end + timedelta(minutes=return_min)
+            plan_rows.append({
+                "Vehicle": v["id"],
+                "Driver Pair": veh_map[v["id"]]["driver_pair"],
+                "Stop Seq": idx+1,
+                "Location": s["Location"],
+                "Pallets": s["Pallets"],
+                "Est Units": s["Est Units"],
+                "Arrival": arrival.strftime("%H:%M"),
+                "Unload End": (arrival + timedelta(minutes=unload_mins)).strftime("%H:%M"),
+                "Lunch Start": lunch_start,
+                "Lunch End": lunch_end,
+                "Return to Base (est)": return_est.strftime("%H:%M")
+            })
+            cur_time = unload_end
+    df_plan = pd.DataFrame(plan_rows)
+    df_assign = pd.DataFrame(assignments)
+    df_veh = pd.DataFrame([{"Vehicle":v["id"],"Type":v["type"],"PalletsAssigned":v["pallets"],"Capacity":v["cap"]} for v in vehicles])
+    return df_assign, df_plan, df_veh
+
+if run_btn:
+    df_assign, df_plan, df_veh = run_planner(df_settings, df_vehicles, df_drivers, df_routes, use_distance_matrix and bool(google_key), google_key)
+    st.subheader("Assignments (raw)")
+    st.dataframe(df_assign)
+    st.subheader("Generated Plan")
+    st.dataframe(df_plan)
+    st.subheader("Vehicle Summary")
+    st.dataframe(df_veh)
+    buffer = io.BytesIO()
+    with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+        df_settings.to_excel(writer, sheet_name="Settings", index=False)
+        df_vehicles.to_excel(writer, sheet_name="Vehicles", index=False)
+        df_drivers.to_excel(writer, sheet_name="Drivers", index=False)
+        df_routes.to_excel(writer, sheet_name="Routes", index=False)
+        df_assign.to_excel(writer, sheet_name="Assignments", index=False)
+        df_plan.to_excel(writer, sheet_name="GeneratedPlan", index=False)
+        df_veh.to_excel(writer, sheet_name="VehicleSummary", index=False)
+    buffer.seek(0)
+    st.download_button("Download Plan as Excel", data=buffer, file_name="BateriKu_Plan.xlsx")
+else:
+    st.info("Press 'Run Auto Planner' in the sidebar to generate plan.")
