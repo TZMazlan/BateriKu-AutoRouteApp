@@ -15,15 +15,24 @@ plan_file = st.sidebar.file_uploader("Upload Plans.xlsx", type=["xlsx"])
 veh_file = st.sidebar.file_uploader("Upload Vehicles.xlsx", type=["xlsx"])
 
 # ---------------------------
-# Load Settings
+# Load Settings with Validation
 # ---------------------------
 def load_settings(file):
     if file is not None:
         try:
-            return pd.read_excel(file)
+            df = pd.read_excel(file)
+            # Validate required columns
+            if "Key" not in df.columns or "Value" not in df.columns:
+                st.warning("Settings file missing required columns 'Key' or 'Value'. Using defaults.")
+                return pd.DataFrame(columns=["Key", "Value"])
+            return df
         except Exception as e:
             st.warning(f"Could not load settings file. Using defaults. Error: {e}")
-    return pd.DataFrame(columns=["Key", "Value"])
+    # Default settings if file not provided or invalid
+    return pd.DataFrame({
+        "Key": ["depart_time", "use_dm", "api_key"],
+        "Value": ["10:00", False, ""]
+    })
 
 df_settings = load_settings(settings_file)
 
