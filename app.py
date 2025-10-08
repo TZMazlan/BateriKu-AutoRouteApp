@@ -137,26 +137,77 @@ except Exception as e:
     vehicles = []
     for _,row in df_vehicles.iterrows():
         vehicles.append({"id":row["Vehicle ID"], "type":row["Type"], "cap":lorry_cap if "lorry" in row["Type"].lower() else van_cap, "pallets":0, "stops":[]})
-    pr_order = {"VanOnly":0,"VanPreferred":1,"Any":2}
-    routes = df_routes.to_dict("records")
-    routes = sorted(routes, key=lambda x:(pr_order.get(x.get("Vehicle Restriction","Any"),2), -x.get("Pallets",0), x.get("Order",999)))
-    travel_time_map = {}
-    if use_dm and api_key:
-        origins = ["Subang, Malaysia"]
-        destinations = [r["Location"] for r in routes]
-        dm = fetch_distance_matrix(origins, destinations, api_key)
-        if use_dm:
-           for key in df_settings['Key']:
-           st.write(f"Setting key: {key}")
+    # ---------------------------
+# Imports
+# ---------------------------
+import streamlit as st
+import pandas as pd
+from datetime import datetime
+
+# ---------------------------
+# Load Settings
+# ---------------------------
+@st.cache_data
+def load_settings(file_path="settings.xlsx"):
+    """Load settings from Excel."""
+    try:
+        df_settings = pd.read_excel(file_path)
+        return df_settings
+    except Exception as e:
+        st.warning(f"[WARNING] Could not load settings file. Default settings will be used. Error: {e}")
+        return pd.DataFrame(columns=["Key", "Value"])
+
+df_settings = load_settings()
+
+# ---------------------------
+# Initialize key variables
+# ---------------------------
+# Departure time
+try:
+    depart_val = df_settings.loc[df_settings["Key"] == "depart_time", "Value"].iloc[0]
+
+    if isinstance(depart_val, (int, float)):
+        depart_time = pd.to_datetime(depart_val, unit="d", origin="1899-12-30").strftime("%H:%M")
+    else:
+        depart_time = str(depart_val).strip()
+        if "Timestamp" in str(type(depart_val)):
+            depart_time = depart_val.strftime("%H:%M")
+
+    depart = datetime.strptime(depart_time, "%H:%M")
+except Exception as e:
+    st.warning(f"[WARNING] Could not read departure time from Settings. Defaulting to 10:00. Error: {e}")
+    depart = datetime.strptime("10:00", "%H:%M")
+
+# Use Direct Messaging (DM) flag
+try:
+    use_dm_val = df_settings.loc[df_settings["Key"] == "use_dm", "Value"].iloc[0]
+    use_dm = bool(use_dm_val)
+except:
+    use_dm = False
+
+# API Key
+try:
+    api_key_val = df_settings.loc[df_settings["Key"] == "api_key", "Value"].iloc[0]
+    api_key = str(api_key_val).strip()
+except:
+    api_key = ""
+
+# ---------------------------
+# Example usage
+# ---------------------------
+st.write(f"Departure time: {depart.strftime('%H:%M')}")
+st.write(f"Use DM: {use_dm}")
+st.write(f"API Key: {'Set' if api_key else 'Not Set'}")
+
+if use_dm:
+    # Only run this loop if DM is enabled
     for key in df_settings['Key']:
         st.write(f"Setting key: {key}")
 
-            # Before (causing error)
-for key in df_settings['Key']:
-import streamlit as st
-
-# After (fixed)
-import streamlit as st
+if use_dm and api_key:
+    st.success("DM is enabled and API Key is set!")
+else:
+    st.info("DM is disabled or API Key is missing.")
 
 for key in df_settings['Key']:
     st.write(f"Setting: {key}")
