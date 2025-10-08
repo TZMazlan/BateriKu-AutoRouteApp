@@ -145,7 +145,10 @@ except Exception as e:
         origins = ["Subang, Malaysia"]
         destinations = [r["Location"] for r in routes]
         dm = fetch_distance_matrix(origins, destinations, api_key)
-        if dm:
+        if use_dm:
+    for key in df_settings['Key']:
+        st.write(f"Setting key: {key}")
+
             # Before (causing error)
 for key in df_settings['Key']:
 import streamlit as st
