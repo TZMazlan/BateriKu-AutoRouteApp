@@ -297,37 +297,61 @@ elif restr == "VanOnly":
     st.write("Restriction: VanOnly selected")
     # Add your processing logic here
 
-elif restr == "TruckPreferred":
-    # Handle TruckPreferred logic
-    st.write("Restriction: TruckPreferred selected")
-    # Add your processing logic here
+# ---------------------------
+# Vehicle assignment block
+# ---------------------------
+def assign_vehicles(vehicle_list):
+    """
+    Assign vehicles from the list, handling missing values and restrictions.
+    """
+    assigned_vehicles = []
 
-elif restr == "TruckOnly":
-    # Handle TruckOnly logic
-    st.write("Restriction: TruckOnly selected")
-    # Add your processing logic here
-
-else:
-    # Default case if no known restriction matches
-    st.warning(f"Unknown restriction: {restr}")
-    # Add default handling logic here
-
-            if veh is None:
-                for v in vehicles:
-                    if v["type"].lower().startswith("lorry") and v["pallets"] + r["Pallets"] <= v["cap"]:
-                        veh = v; break
-        else:
-            for v in vehicles:
-                if v["type"].lower().startswith("lorry") and v["pallets"] + r["Pallets"] <= v["cap"]:
-                    veh = v; break
-            if veh is None:
-                for v in vehicles:
-                    if v["pallets"] + r["Pallets"] <= v["cap"]:
-                        veh = v; break
+    for veh in vehicle_list:
         if veh is None:
-            veh = max(vehicles, key=lambda x:(x["cap"] - x["pallets"]))
-            note = "Forced overcapacity"
+            st.warning("Vehicle is missing. Skipping this entry.")
+            continue  # skip to next vehicle
+
+        # Example restriction handling (replace with your logic)
+        restr = veh.get("restriction", "")  # assume veh is a dict with restriction key
+
+        if restr == "Car":
+            st.write(f"Assigning Car: {veh['name']}")
+            assigned_vehicles.append(veh)
+
+        elif restr == "VanPreferred":
+            st.write(f"Assigning VanPreferred: {veh['name']}")
+            assigned_vehicles.append(veh)
+
+        elif restr == "VanOnly":
+            st.write(f"Assigning VanOnly: {veh['name']}")
+            assigned_vehicles.append(veh)
+
+        elif restr == "TruckPreferred":
+            st.write(f"Assigning TruckPreferred: {veh['name']}")
+            assigned_vehicles.append(veh)
+
+        elif restr == "TruckOnly":
+            st.write(f"Assigning TruckOnly: {veh['name']}")
+            assigned_vehicles.append(veh)
+
         else:
+            st.warning(f"Unknown restriction for vehicle {veh['name']}: {restr}")
+
+    return assigned_vehicles
+
+
+# ---------------------------
+# Example usage
+# ---------------------------
+vehicle_list = [
+    {"name": "Vehicle1", "restriction": "Car"},
+    {"name": "Vehicle2", "restriction": "VanPreferred"},
+    {"name": None, "restriction": "TruckOnly"},  # example of missing vehicle
+]
+
+assigned_vehicles = assign_vehicles(vehicle_list)
+st.write("Assigned vehicles:", [v['name'] for v in assigned_vehicles])
+
             note = ""
         veh["stops"].append(r)
         veh["pallets"] += r["Pallets"]
