@@ -146,9 +146,8 @@ except Exception as e:
         destinations = [r["Location"] for r in routes]
         dm = fetch_distance_matrix(origins, destinations, api_key)
         if use_dm:
-    for key in df_settings['Key']:
-        st.write(f"Setting key: {key}")
-
+           for key in df_settings['Key']:
+           st.write(f"Setting key: {key}")
     for key in df_settings['Key']:
         st.write(f"Setting key: {key}")
 
