@@ -149,6 +149,9 @@ except Exception as e:
     for key in df_settings['Key']:
         st.write(f"Setting key: {key}")
 
+    for key in df_settings['Key']:
+        st.write(f"Setting key: {key}")
+
             # Before (causing error)
 for key in df_settings['Key']:
 import streamlit as st
