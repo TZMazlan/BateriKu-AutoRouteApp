@@ -298,44 +298,58 @@ elif restr == "VanOnly":
     # Add your processing logic here
 
 # ---------------------------
-# Vehicle assignment block
+# Vehicle assignment and note handling
 # ---------------------------
 def assign_vehicles(vehicle_list):
     """
-    Assign vehicles from the list, handling missing values and restrictions.
+    Assign vehicles from the list, handle restrictions, and set notes.
     """
     assigned_vehicles = []
 
     for veh in vehicle_list:
-        if veh is None:
+        note = ""  # Initialize note at the start of each loop
+
+        # Handle missing vehicle
+        if veh is None or veh.get("name") is None:
             st.warning("Vehicle is missing. Skipping this entry.")
-            continue  # skip to next vehicle
+            note = "Vehicle missing"
+            continue  # Skip to next vehicle
 
-        # Example restriction handling (replace with your logic)
-        restr = veh.get("restriction", "")  # assume veh is a dict with restriction key
+        # Retrieve restriction
+        restr = veh.get("restriction", "")
 
+        # Restriction logic
         if restr == "Car":
             st.write(f"Assigning Car: {veh['name']}")
+            note = "Car assigned"
             assigned_vehicles.append(veh)
 
         elif restr == "VanPreferred":
             st.write(f"Assigning VanPreferred: {veh['name']}")
+            note = "VanPreferred assigned"
             assigned_vehicles.append(veh)
 
         elif restr == "VanOnly":
             st.write(f"Assigning VanOnly: {veh['name']}")
+            note = "VanOnly assigned"
             assigned_vehicles.append(veh)
 
         elif restr == "TruckPreferred":
             st.write(f"Assigning TruckPreferred: {veh['name']}")
+            note = "TruckPreferred assigned"
             assigned_vehicles.append(veh)
 
         elif restr == "TruckOnly":
             st.write(f"Assigning TruckOnly: {veh['name']}")
+            note = "TruckOnly assigned"
             assigned_vehicles.append(veh)
 
         else:
             st.warning(f"Unknown restriction for vehicle {veh['name']}: {restr}")
+            note = f"Unknown restriction: {restr}"
+
+        # Optional: log or store the note
+        veh["note"] = note
 
     return assigned_vehicles
 
@@ -346,18 +360,14 @@ def assign_vehicles(vehicle_list):
 vehicle_list = [
     {"name": "Vehicle1", "restriction": "Car"},
     {"name": "Vehicle2", "restriction": "VanPreferred"},
-    {"name": None, "restriction": "TruckOnly"},  # example of missing vehicle
+    {"name": None, "restriction": "TruckOnly"},  # Example of missing vehicle
+    {"name": "Vehicle4", "restriction": "UnknownRestriction"},
 ]
 
 assigned_vehicles = assign_vehicles(vehicle_list)
 st.write("Assigned vehicles:", [v['name'] for v in assigned_vehicles])
+st.write("Notes:", [v.get('note', '') for v in assigned_vehicles])
 
-            note = ""
-        veh["stops"].append(r)
-        veh["pallets"] += r["Pallets"]
-        assignments.append({"Stop ID":r["Stop ID"], "Location":r["Location"], "Pallets":r["Pallets"], "EstUnits":r["Est Units"], "Vehicle":veh["id"], "VehType":veh["type"], "Note":note})
-    active_drivers = df_drivers[df_drivers["Status"]=="Active"]["Driver ID"].tolist()
-    driver_pairs = [active_drivers[i:i+2] for i in range(0,len(active_drivers),2) if i+1 < len(active_drivers)]
     veh_map = {}
     for i,v in enumerate(vehicles):
         veh_map[v["id"]] = {"vehicle":v, "driver_pair":",".join(driver_pairs[i]) if i < len(driver_pairs) else "UNASSIGNED"}
